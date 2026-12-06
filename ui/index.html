@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BT Konsol</title>
+<style>
+/* ============================================================
+   BT Konsol 2.0 — koyu arayüz
+   Tasarım kuralları:
+   - Tek vurgu rengi (turuncu) + sinyal için semantik renk skalası
+   - 4px ızgara: tüm boşluklar 4'ün katı (4/8/12/16/24/32)
+   - Sinyal gücü HER ZAMAN aynı renk: yeşil>sarı>turuncu>kırmızı
+   - Kart yükseklikleri sabit; liste zıplamaz
+   - Karanlık zeminde metin kontrastı >= 4.5 (WCAG AA)
+   ============================================================ */
+:root{
+  --bg:#0b0d10;  --bg-2:#111418;  --bg-3:#171b21;
+  --line:#232830; --line-2:#2e343d;
+  --tx:#e8ecf1;  --tx-2:#9aa4b2;  --tx-3:#6b7684;
+  --acc:#ff6b2c;  --acc-d:#c9400a;
+  --ok:#3ddc84;  --warn:#ffc247;  --bad:#ff5c5c;  --info:#4aa8ff;
+  --r:10px;  --r-s:6px;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--tx);
+  font:14px/1.5 var(--sans);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input{font:inherit;color:inherit}
+
+/* ---------- kabuk ---------- */
+.app{display:grid;grid-template-columns:232px 1fr;height:100vh}
+
+/* ---------- sol ray ---------- */
+.rail{
+  background:var(--bg-2); border-right:1px solid var(--line);
+  display:flex; flex-direction:column; padding:16px 12px;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
+.brand-mark{
+  width:30px;height:30px;border-radius:8px;flex:none;
+  background:linear-gradient(135deg,var(--acc),#ff9a4d);
+  display:grid;place-items:center;color:#180a02;font-weight:800;font-size:15px;
+  box-shadow:0 2px 10px rgba(255,107,44,.3);
+}
+.brand-tx b{display:block;font-size:14px;letter-spacing:-.2px}
+.brand-tx span{font-size:11px;color:var(--tx-3);font-family:var(--mono)}
+
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 10px;border-radius:var(--r-s);
+  color:var(--tx-2);font-size:13.5px;text-align:left;
+  transition:background .12s,color .12s;
+}
+.nav button:hover{background:var(--bg-3);color:var(--tx)}
+.nav button[aria-current="true"]{
+  background:rgba(255,107,44,.12);color:var(--tx);
+  box-shadow:inset 2px 0 0 var(--acc);
+}
+.nav svg{width:16px;height:16px;flex:none;opacity:.85}
+
+.rail-alt{margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
+.adaptor-kart{
+  background:var(--bg-3);border:1px solid var(--line);
+  border-radius:var(--r-s);padding:10px;font-size:12px;
+}
+.adaptor-kart .satir{display:flex;justify-content:space-between;gap:8px}
+.adaptor-kart .ad{color:var(--tx-3);font-family:var(--mono);font-size:10.5px;
+  margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- ana alan ---------- */
+/* min-height:0 ZORUNLU: grid/flex çocuğu varsayılan min-height:auto alır,
+   içerik kadar büyür ve altındaki .ic hiç kaydırma alanı bulamaz.
+   Satır yüksekliği 100vh'e sabitlenir ki .ic taşsın, sayfa değil. */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.topbar{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 20px;border-bottom:1px solid var(--line);
+  background:var(--bg-2);flex:none;
+}
+.topbar h1{font-size:15px;font-weight:600;letter-spacing:-.2px}
+.topbar .alt{font-size:12px;color:var(--tx-3);font-family:var(--mono);margin-left:auto}
+.ara{
+  display:flex;align-items:center;gap:6px;
+  background:var(--bg-3);border:1px solid var(--line);
+  border-radius:var(--r-s);padding:6px 10px;min-width:220px;
+}
+.ara input{background:none;border:none;outline:none;width:100%;font-size:13px}
+.ara input::placeholder{color:var(--tx-3)}
+
+/* min-height:0 olmadan flex çocuğu içerik boyuna uzar ve kaydırma çubuğu çıkmaz */
+.ic{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:20px;
+  overscroll-behavior:contain;scrollbar-gutter:stable}
+.ic::-webkit-scrollbar{width:10px}
+.ic::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:6px;border:3px solid var(--bg)}
+.ic::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- butonlar ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:8px 14px;border-radius:var(--r-s);font-size:13px;font-weight:500;
+  background:var(--bg-3);border:1px solid var(--line-2);color:var(--tx);
+  transition:background .12s,border-color .12s,transform .06s;
+  white-space:nowrap;
+}
+.btn:hover{background:#1f242c;border-color:#3a4049}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-birincil{background:var(--acc);border-color:var(--acc);color:#180a02;font-weight:600}
+.btn-birincil:hover{background:#ff7d42;border-color:#ff7d42}
+.btn-kucuk{padding:5px 10px;font-size:12px}
+.btn-tehlike{color:var(--bad);border-color:rgba(255,92,92,.35)}
+.btn-tehlike:hover{background:rgba(255,92,92,.12)}
+
+/* ---------- istatistik şeridi ---------- */
+.serit{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:20px}
+.stat{
+  background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r);
+  padding:13px 15px;
+}
+.stat .n{font:600 22px/1.1 var(--sans);letter-spacing:-.6px}
+.stat .l{font-size:11.5px;color:var(--tx-3);margin-top:3px}
+.stat.vurgu .n{color:var(--acc)}
+
+/* ---------- cihaz kartları ---------- */
+.liste{display:grid;gap:8px}
+.kart{
+  display:grid;grid-template-columns:44px 1fr auto;
+  gap:14px;align-items:center;
+  background:var(--bg-2);border:1px solid var(--line);
+  border-radius:var(--r);padding:12px 14px;
+  transition:border-color .12s,background .12s;
+  cursor:pointer;
+}
+.kart:hover{border-color:#3a4049;background:#13171c}
+.kart.secili{border-color:var(--acc);background:rgba(255,107,44,.06)}
+.kart.bayat{opacity:.55}
+
+/* sinyal çemberi */
+.sinyal{width:44px;height:44px;position:relative;display:grid;place-items:center;flex:none}
+.sinyal svg{width:44px;height:44px;transform:rotate(-90deg)}
+.sinyal .dbm{
+  position:absolute;font:600 10px/1 var(--mono);color:var(--tx-2);
+}
+
+.kart-orta{min-width:0}
+.kart-ad{display:flex;align-items:center;gap:7px;margin-bottom:2px}
+.kart-ad b{font-size:14px;font-weight:600;letter-spacing:-.2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rozet{
+  font:500 10px/1 var(--mono);padding:3px 6px;border-radius:4px;
+  background:var(--bg-3);color:var(--tx-3);flex:none;
+}
+.rozet.tanidik{background:rgba(61,220,132,.14);color:var(--ok)}
+.rozet.tur{background:rgba(74,168,255,.12);color:var(--info)}
+.rozet.pil{background:rgba(255,194,71,.12);color:var(--warn)}
+.kart-alt{display:flex;gap:12px;font:11.5px/1 var(--mono);color:var(--tx-3);flex-wrap:wrap}
+.kart-alt .mac{color:var(--tx-2)}
+
+.kart-sag{display:flex;gap:6px;align-items:center}
+
+/* ---------- detay paneli ---------- */
+.panel{
+  background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r);
+  padding:18px;margin-bottom:16px;
+}
+.panel h2{font-size:14px;font-weight:600;margin-bottom:14px;
+  display:flex;align-items:center;gap:8px}
+.panel h2::before{content:"";width:3px;height:14px;background:var(--acc);border-radius:2px}
+
+.izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.alan{background:var(--bg-3);border-radius:var(--r-s);padding:10px 12px}
+.alan .k{font-size:11px;color:var(--tx-3);margin-bottom:3px}
+.alan .v{font:13px/1.4 var(--mono);color:var(--tx);overflow-wrap:anywhere}
+
+/* sinyal grafiği */
+.grafik{background:var(--bg-3);border-radius:var(--r-s);padding:12px;margin-top:12px}
+.grafik svg{width:100%;height:120px;display:block}
+
+/* cihaz listesi (kayıtlı / kim evde) */
+.tablo{width:100%;border-collapse:collapse;font-size:13px}
+.tablo th{
+  text-align:left;font:500 11px/1 var(--mono);color:var(--tx-3);
+  text-transform:uppercase;letter-spacing:.06em;padding:0 10px 8px;
+  border-bottom:1px solid var(--line);
+}
+.tablo td{padding:9px 10px;border-bottom:1px solid rgba(35,40,48,.6)}
+.tablo tr:last-child td{border-bottom:none}
+.tablo tr:hover td{background:rgba(255,255,255,.02)}
+.tablo .mono{font-family:var(--mono);font-size:12px;color:var(--tx-2)}
+
+/* uyarı / boş durum */
+.bos{
+  text-align:center;padding:56px 20px;color:var(--tx-3);
+}
+.bos .ikon{font-size:34px;margin-bottom:12px;opacity:.4}
+.bos p{font-size:13px;max-width:340px;margin:0 auto;line-height:1.6}
+
+.uyari{
+  background:rgba(255,194,71,.08);border:1px solid rgba(255,194,71,.25);
+  color:var(--warn);border-radius:var(--r-s);padding:11px 14px;
+  font-size:12.5px;margin-bottom:16px;display:flex;gap:9px;align-items:flex-start;
+}
+.uyari.hata{background:rgba(255,92,92,.08);border-color:rgba(255,92,92,.25);color:var(--bad)}
+
+/* ilerleme */
+.ilerleme{
+  height:3px;background:var(--bg-3);border-radius:2px;overflow:hidden;margin-bottom:16px;
+}
+.ilerleme i{
+  display:block;height:100%;width:30%;background:var(--acc);border-radius:2px;
+  animation:kay .9s ease-in-out infinite;
+}
+@keyframes kay{0%{transform:translateX(-100%)}100%{transform:translateX(400%)}}
+
+/* tv kumanda */
+.kumanda{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin:16px 0}
+.kumanda button{
+  height:52px;border-radius:var(--r-s);background:var(--bg-3);
+  border:1px solid var(--line-2);font-size:15px;
+  transition:background .12s;
+}
+.kumanda button:hover{background:#1f242c;border-color:var(--acc)}
+.kumanda button.bosluk{visibility:hidden}
+
+.eylem-satir{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+
+.gizli-mi{display:none!important}
+@media(max-width:1000px){
+  .app{grid-template-columns:64px 1fr}
+  .brand-tx,.nav button span,.adaptor-kart{display:none}
+  .nav button{justify-content:center;padding:11px}
+}
+/* ---------- ilerleme günlüğü ---------- */
+/* hidden özniteliği display:flex tarafından EZİLİYOR — açık kural şart.
+   Bu olmadan JS `hidden = true` yapsa bile panel ekranda kalıyordu. */
+.gunluk[hidden],
+.gunluk-sekme[hidden]{display:none !important}
+
+.gunluk{
+  position:fixed;right:16px;bottom:16px;width:360px;max-height:280px;
+  background:var(--bg-2);border:1px solid var(--line-2);border-radius:var(--r);
+  box-shadow:0 8px 32px rgba(0,0,0,.55);z-index:200;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.gunluk-bas{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;
+  border-bottom:1px solid var(--line);flex:none;
+  font-size:12px;font-weight:600;
+}
+.gunluk-bas .nokta{
+  width:7px;height:7px;border-radius:50%;background:var(--tx-3);flex:none;
+}
+.gunluk-bas .nokta.calisiyor{
+  background:var(--acc);animation:nabiz 1s ease-in-out infinite;
+}
+@keyframes nabiz{0%,100%{opacity:1}50%{opacity:.25}}
+.gunluk-kapat{margin-left:auto;color:var(--tx-3);font-size:16px;line-height:1;padding:0 2px}
+.gunluk-kapat:hover{color:var(--tx)}
+.gunluk-govde{
+  overflow-y:auto;padding:8px 12px;font:11.5px/1.6 var(--mono);
+  display:flex;flex-direction:column;gap:3px;
+}
+.gunluk-govde::-webkit-scrollbar{width:8px}
+.gunluk-govde::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:4px}
+.gsat{display:flex;gap:7px;align-items:flex-start}
+.gsat .saat{color:var(--tx-3);flex:none;font-size:10.5px;padding-top:1px}
+.gsat .msg{color:var(--tx-2);overflow-wrap:anywhere}
+.gsat.is .msg{color:var(--tx)}
+.gsat.ok .msg{color:var(--ok)}
+.gsat.uyari .msg{color:var(--warn)}
+.gsat.hata .msg{color:var(--bad);font-weight:600}
+
+/* kapalıyken kalan sekme */
+.gunluk-sekme{
+  position:fixed;right:16px;bottom:16px;z-index:200;
+  display:flex;align-items:center;gap:7px;
+  padding:8px 12px;border-radius:20px;
+  background:var(--bg-2);border:1px solid var(--line-2);
+  color:var(--tx-2);font:600 12px var(--sans);cursor:pointer;
+  box-shadow:0 4px 16px rgba(0,0,0,.45);
+  transition:border-color .15s,color .15s;
+}
+.gunluk-sekme:hover{border-color:var(--acc);color:var(--tx)}
+.gunluk-sekme.calisiyor{border-color:var(--acc)}
+.gunluk-sekme.calisiyor svg{animation:nabiz 1s ease-in-out infinite}
+.gunluk-sekme svg{width:14px;height:14px;flex:none}
+.gunluk-sekme .rozet{
+  min-width:16px;height:16px;padding:0 4px;border-radius:8px;
+  background:var(--acc);color:#111;font-size:10px;font-weight:700;
+  display:grid;place-items:center;line-height:1;
+}
+
+/* çubuk göstergesi */
+.cubuk{height:2px;background:var(--bg-3);flex:none;overflow:hidden}
+.cubuk i{display:block;height:100%;background:var(--acc);width:0;
+  transition:width .3s ease}
+.cubuk.belirsiz i{width:35%;animation:kay 1s ease-in-out infinite}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ SOL RAY ============ -->
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark">BT</div>
+      <div class="brand-tx">
+        <b>BT Konsol</b>
+        <span>2.0</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button data-gorunum="tara" aria-current="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>Tara</span>
+      </button>
+      <button data-gorunum="varlik">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+        <span>Kim evde</span>
+      </button>
+      <button data-gorunum="tv">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="12" rx="1.5"/><path d="M8 21h8"/></svg>
+        <span>TV</span>
+      </button>
+      <button data-gorunum="kirilabilirlik">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span>Şifreleme</span>
+      </button>
+      <button data-gorunum="kayitli">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>Kayıtlı</span>
+      </button>
+      <button data-gorunum="ayarlar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
+        <span>Ayarlar</span>
+      </button>
+      <button data-gorunum="teshis">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v5"/><circle cx="12" cy="17" r="1" fill="currentColor"/><path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20.4h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <span>Teşhis</span>
+      </button>
+    </nav>
+
+    <div class="rail-alt">
+      <div class="adaptor-kart" id="adaptorKart">
+        <div class="satir">
+          <span style="color:var(--tx-3)">Adaptör</span>
+          <span id="adaptorDurum" style="color:var(--tx-3)">—</span>
+        </div>
+        <div class="ad" id="adaptorAd">okunuyor…</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ ANA ALAN ============ -->
+  <div class="main">
+    <div class="topbar">
+      <h1 id="baslik">Tara</h1>
+      <div class="ara">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--tx-3);flex:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="arama" placeholder="Cihaz, MAC ya da tür ara…" autocomplete="off">
+      </div>
+      <span class="alt" id="saat"></span>
+    </div>
+
+    <div class="ic" id="ic"></div>
+  </div>
+</div>
+
+<!-- ============ GÜNLÜK SEKME (panel kapalıyken) ============ -->
+<button class="gunluk-sekme" id="gunlukSekme" onclick="gunlukAc()" hidden
+        title="İşlem günlüğünü aç">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M4 6h16M4 12h16M4 18h10"/>
+  </svg>
+  <span>Günlük</span>
+  <span class="rozet" id="gunlukRozet" hidden>0</span>
+</button>
+
+<!-- ============ İLERLEME GÜNLÜĞÜ ============ -->
+<div class="gunluk" id="gunluk" hidden>
+  <div class="gunluk-bas">
+    <span class="nokta" id="gunlukNokta"></span>
+    <span id="gunlukBaslik">İşlem günlüğü</span>
+    <button class="gunluk-kapat" onclick="gunlukKapat()" title="Gizle">×</button>
+  </div>
+  <div class="cubuk belirsiz" id="cubuk" hidden><i></i></div>
+  <div class="gunluk-govde" id="gunlukGovde"></div>
+</div>
+
+<script>
+/* ==========================================================================
+   BT Konsol arayüzü
+   - Python köprüsü: window.pywebview.api
+   - Tüm çizim fonksiyonları tek bir `durum` nesnesinden beslenir
+   - Köprü hazır olmadan hiçbir çağrı yapılmaz (pywebview.geçit)
+   ========================================================================== */
+
+const D = {
+  durum: { cihazlar: [], secili: null, gorunum: 'tara', arama: '', taramaVar: false },
+  ayarlar: {},
+};
+
+/* ---------- yardımcılar ---------- */
+const el = (t, a = {}, ...c) => {
+  const n = document.createElement(t);
+  for (const k in a) {
+    if (k === 'class') n.className = a[k];
+    else if (k === 'html') n.innerHTML = a[k];
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), a[k]);
+    else n.setAttribute(k, a[k]);
+  }
+  // null / undefined / false çocuklar ATLANIR — yoksa "null" metni basılır
+  c.flat().forEach(x => {
+    if (x === null || x === undefined || x === false) return;
+    n.append(x instanceof Node ? x : document.createTextNode(String(x)));
+  });
+  return n;
+};
+const mac = m => (m || '').toUpperCase();
+
+/* sinyal renk skalası — HER YERDE aynı eşikler */
+function sinyalRenk(dbm) {
+  if (dbm == null) return '#6b7684';
+  if (dbm >= -55) return '#3ddc84';   // çok iyi
+  if (dbm >= -70) return '#ffc247';   // iyi
+  if (dbm >= -85) return '#ff6b2c';   // zayıf
+  return '#ff5c5c';                    // çok zayıf
+}
+
+/* sinyal çemberi: SVG halka, dolgu oranı dBm'e göre */
+function sinyalHalka(dbm) {
+  const R = 18, C = 2 * Math.PI * R;
+  // -100..-30 dBm → %0..100
+  const oran = dbm == null ? 0 : Math.max(0, Math.min(1, (dbm + 100) / 70));
+  const renk = sinyalRenk(dbm);
+  return el('div', { class: 'sinyal' },
+    el('div', {
+      html: `<svg viewBox="0 0 44 44">
+        <circle cx="22" cy="22" r="${R}" fill="none" stroke="#232830" stroke-width="3.5"/>
+        <circle cx="22" cy="22" r="${R}" fill="none" stroke="${renk}" stroke-width="3.5"
+          stroke-linecap="round" stroke-dasharray="${C}"
+          stroke-dashoffset="${C * (1 - oran)}"
+          style="transition:stroke-dashoffset .4s ease"/>
+      </svg>`
+    }),
+    el('span', { class: 'dbm' }, dbm == null ? '—' : String(dbm))
+  );
+}
+
+/* ---------- köprü ---------- */
+const api = {
+  async cagir(ad, ...arge) {
+    if (!window.pywebview || !window.pywebview.api) return { hata: 'köprü hazır değil' };
+    try {
+      return await window.pywebview.api[ad](...arge);
+    } catch (e) {
+      return { hata: String(e && e.message || e) };
+    }
+  }
+};
+
+/* ---------- ilerleme / uyarı ---------- */
+function ilerleme(goster) {
+  const mevcut = document.getElementById('il-progress');
+  if (goster && !mevcut) {
+    const d = el('div', { class: 'ilerleme', id: 'il-progress' }, el('i'));
+    document.getElementById('ic').prepend(d);
+  } else if (!goster && mevcut) mevcut.remove();
+}
+
+/* ==========================================================================
+   İŞLEM GÜNLÜĞÜ
+   Python her adımı kuyruğa yazar; burada 350 ms'de bir okunur.
+   Amaç: kullanıcı bir düğmeye bastığında "hiçbir şey olmuyor" hissi kalmasın.
+
+   KAPATMA DAVRANIŞI:
+   Çarpıya basınca panel tamamen yok olmaz; sağ altta küçük bir sekme kalır.
+   Yeni satır geldiğinde KENDİLİĞİNDEN AÇILMAZ (eski sürümde açılıyordu ve
+   kapatma düğmesi bozuk sanılıyordu) — sadece sekmede sayaç artar.
+   ========================================================================== */
+/* kullaniciKapatti AÇILIŞTA true: program açıldığında günlük kapalı durur.
+   Kullanıcı bir iş başlattığında isBasladi() paneli açar; çarpıya basarsa
+   tekrar kapanır ve bir daha kendiliğinden açılmaz. */
+const G = { indeks: 0, sayac: 0, acik: false, kullaniciKapatti: true, yeni: 0 };
+
+function gunlukAc() {
+  const g = document.getElementById('gunluk');
+  const s = document.getElementById('gunlukSekme');
+  if (!g) return;
+  g.hidden = false;
+  if (s) s.hidden = true;
+  G.acik = true;
+  G.kullaniciKapatti = false;
+  G.yeni = 0;
+  const b = document.getElementById('gunlukRozet');
+  if (b) { b.hidden = true; b.textContent = '0'; }
+  if (s) s.classList.remove('calisiyor');
+}
+
+function gunlukKapat() {
+  const g = document.getElementById('gunluk');
+  const s = document.getElementById('gunlukSekme');
+  if (!g) return;
+  g.hidden = true;
+  G.acik = false;
+  G.kullaniciKapatti = true;      // döngü bunu görüp geri açmasın
+  if (s) {
+    s.hidden = false;
+    const b = document.getElementById('gunlukRozet');
+    if (b) { b.hidden = true; b.textContent = '0'; }
+    G.yeni = 0;
+  }
+}
+
+/* sekmede biriken satır sayısını göster */
+function gunlukRozetArtir(n) {
+  if (G.acik) return;
+  G.yeni += n;
+  const b = document.getElementById('gunlukRozet');
+  if (b) { b.hidden = false; b.textContent = G.yeni > 99 ? '99+' : String(G.yeni); }
+  // sekmede de çalışma göstergesi — kullanıcı kapalıyken de iş sürdüğünü görsün
+  const s = document.getElementById('gunlukSekme');
+  if (s && !s.hidden) s.classList.add('calisiyor');
+}
+
+function gunlukSatir(s) {
+  const govde = document.getElementById('gunlukGovde');
+  if (!govde) return;
+  const d = new Date((s.t || 0) * 1000);
+  const saat = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  govde.append(el('div', { class: 'gsat ' + (s.tur || 'bilgi') },
+    el('span', { class: 'saat' }, saat),
+    el('span', { class: 'msg' }, s.mesaj || '')
+  ));
+  // en fazla 80 satır tut
+  while (govde.children.length > 80) govde.firstChild.remove();
+  govde.scrollTop = govde.scrollHeight;
+}
+
+function gunlukCubuk(yuzde, mesgul) {
+  const c = document.getElementById('cubuk');
+  const n = document.getElementById('gunlukNokta');
+  if (mesgul) {
+    c.hidden = false;
+    n.classList.add('calisiyor');
+    if (yuzde === null || yuzde === undefined) {
+      c.classList.add('belirsiz');
+      c.firstElementChild.style.width = '';
+    } else {
+      c.classList.remove('belirsiz');
+      c.firstElementChild.style.width = Math.max(2, yuzde) + '%';
+    }
+  } else {
+    if (yuzde >= 100) {
+      c.classList.remove('belirsiz');
+      c.firstElementChild.style.width = '100%';
+      setTimeout(() => { if (!G.sayac) c.hidden = true; }, 900);
+    }
+    n.classList.remove('calisiyor');
+  }
+}
+
+/* tek yoklama döngüsü — tüm işlemler için ortak */
+async function ilerlemeBaslat() {
+  while (true) {
+    try {
+      if (window.pywebview && window.pywebview.api) {
+        const r = await window.pywebview.api.ilerleme(G.indeks);
+        if (r && r.satirlar && r.satirlar.length) {
+          G.indeks = r.indeks;
+          G.sayac = r.satirlar.length;
+          // Kullanıcı kapattıysa paneli ZORLA AÇMA. Sadece sekmedeki
+          // sayacı artır; isterse tıklayıp açar.
+          if (G.kullaniciKapatti) {
+            r.satirlar.forEach(gunlukSatir);   // içerik arka planda birikir
+            gunlukRozetArtir(r.satirlar.length);
+          } else {
+            if (!G.acik) gunlukAc();
+            r.satirlar.forEach(gunlukSatir);
+          }
+          const son = r.satirlar[r.satirlar.length - 1];
+          if (!G.kullaniciKapatti) {
+            gunlukCubuk(son.yuzde, !!r.mesgul);
+            document.getElementById('gunlukBaslik').textContent =
+              r.mesgul ? 'Çalışıyor…' : 'İşlem günlüğü';
+          }
+        }
+      }
+    } catch (e) { /* köprü henüz hazır değil */ }
+    await new Promise(r => setTimeout(r, 350));
+  }
+}
+
+/* uzun süren çağrılar için: bastığı an günlüğü aç, "başladı" yaz */
+function isBasladi(etiket) {
+  // Kullanıcı bir düğmeye bastığında panel AÇILIR (bu onun isteği).
+  // Kendiliğinden açılmayı engelleyen şey döngüdür, bu fonksiyon değil.
+  gunlukAc();
+  document.getElementById('gunlukBaslik').textContent = 'Çalışıyor…';
+  document.getElementById('gunlukNokta').classList.add('calisiyor');
+  const s = document.getElementById('cubuk');
+  s.hidden = false;
+  s.classList.add('belirsiz');
+  const g = document.getElementById('gunlukGovde');
+  g.append(el('div', { class: 'gsat is' },
+    el('span', { class: 'saat' }, new Date().toLocaleTimeString('tr-TR')),
+    el('span', { class: 'msg' }, `▶ ${etiket} istendi…`)));
+  g.scrollTop = g.scrollHeight;
+}
+
+function uyari(metin, tur = 'uyari') {
+  return el('div', { class: 'uyari' + (tur === 'hata' ? ' hata' : '') },
+    el('span', {}, '⚠'), el('span', {}, metin));
+}
+
+/* ==========================================================
+   GÖRÜNÜM: TARA
+   ========================================================== */
+function cizTara() {
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  const c = D.durum.cihazlar;
+
+  /* istatistik şeridi */
+  const tanidik = c.filter(x => x.eslesmis).length;
+  const turler = new Set(c.map(x => x.tip).filter(Boolean));
+  const enYakin = c.length ? c.reduce((a, b) => (b.rssi ?? -999) > (a.rssi ?? -999) ? b : a) : null;
+
+  ic.append(el('div', { class: 'serit' },
+    el('div', { class: 'stat vurgu' },
+      el('div', { class: 'n' }, String(c.length)), el('div', { class: 'l' }, 'cihaz')),
+    el('div', { class: 'stat' },
+      el('div', { class: 'n' }, String(tanidik)), el('div', { class: 'l' }, 'tanıdık')),
+    el('div', { class: 'stat' },
+      el('div', { class: 'n' }, String(turler.size)), el('div', { class: 'l' }, 'farklı tür')),
+    el('div', { class: 'stat' },
+      el('div', { class: 'n' }, enYakin ? `${enYakin.rssi}` : '—'),
+      el('div', { class: 'l' }, 'en güçlü dBm'))
+  ));
+
+  /* eylem satırı */
+  const secSure = el('select', {
+    class: 'btn',
+    onchange: e => D.durum.sure = e.target.value
+  }, ...[5, 10, 20, 30, 45, 60].map(s =>
+    el('option', { value: s, ...(String(s) === String(D.durum.sure || 30) ? { selected: 'selected' } : {}) },
+      s + ' sn')));
+
+  ic.append(el('div', { class: 'eylem-satir' },
+    el('button', { class: 'btn btn-birincil', onclick: taramaBaslat, id: 'taraBtn' },
+      '⟳  Tara'),
+    secSure,
+    el('button', {
+      class: 'btn', title: 'Görünen cihazların pilini sırayla oku (en fazla 15)',
+      onclick: () => topluPil()
+    }, '🔋  Toplu pil'),
+    el('button', { class: 'btn', onclick: () => api.cagir('disa_aktar', 'json').then(gosterSonuc) },
+      '⇩  JSON'),
+    el('button', { class: 'btn', onclick: () => api.cagir('disa_aktar', 'csv').then(gosterSonuc) },
+      '⇩  CSV')
+  ));
+
+  /* liste */
+  const q = (D.durum.arama || '').toLowerCase();
+  const sirali = [...c]
+    .filter(x => !q || (x.ad || '').toLowerCase().includes(q)
+      || mac(x.mac).toLowerCase().includes(q)
+      || (x.tip || '').toLowerCase().includes(q)
+      || (x.vendor || '').toLowerCase().includes(q))
+    .sort((a, b) => (b.rssi ?? -999) - (a.rssi ?? -999));
+
+  if (!c.length) {
+    ic.append(el('div', { class: 'bos' },
+      el('div', { class: 'ikon' }, '📡'),
+      el('p', {}, 'Henüz tarama yapılmadı. “Tara” düğmesine bas — çevredeki Bluetooth cihazları listelenecek.')));
+    return;
+  }
+  if (!sirali.length) {
+    ic.append(el('div', { class: 'bos' },
+      el('div', { class: 'ikon' }, '🔍'),
+      el('p', {}, `“${D.durum.arama}” için sonuç yok.`)));
+    return;
+  }
+
+  const liste = el('div', { class: 'liste' });
+  sirali.forEach(x => liste.append(cihazKarti(x)));
+  ic.append(liste);
+}
+
+function cihazKarti(c) {
+  const secili = D.durum.secili === c.mac;
+  return el('div', {
+    class: 'kart' + (secili ? ' secili' : '') + (c.bayat ? ' bayat' : ''),
+    onclick: () => cihazSec(c.mac)
+  },
+    sinyalHalka(c.rssi),
+    el('div', { class: 'kart-orta' },
+      el('div', { class: 'kart-ad' },
+        el('b', {}, c.ad || 'bilinmeyen'),
+        c.eslesmis ? el('span', { class: 'rozet tanidik' }, 'tanıdık') : null,
+        c.tip ? el('span', { class: 'rozet tur' }, c.tip) : null,
+        c.pil != null ? el('span', { class: 'rozet pil' }, `${c.pil}%`) : null
+      ),
+      el('div', { class: 'kart-alt' },
+        el('span', { class: 'mac' }, mac(c.mac)),
+        el('span', {}, c.mesafe || ''),
+        c.vendor ? el('span', {}, c.vendor) : null
+      )
+    ),
+    el('div', { class: 'kart-sag' },
+      el('button', {
+        class: 'btn btn-kucuk',
+        onclick: e => { e.stopPropagation(); sinyalIzle(c.mac); }
+      }, '∿'),
+      el('button', {
+        class: 'btn btn-kucuk',
+        onclick: e => { e.stopPropagation(); takmaSor(c); }
+      }, '✎')
+    )
+  );
+}
+
+/* ==========================================================
+   TİPE GÖRE EYLEMLER
+   Her cihaz türü neyi destekliyorsa onu gösterir. Desteklenmeyeni
+   gizlemek yerine "neden yok" açıklamasıyla pasif gösteriyoruz —
+   kullanıcı düğmenin varlığını değil, yokluğunun sebebini merak eder.
+   ========================================================== */
+const TIP_EYLEM = {
+  sensor: {
+    baslik: 'Sensör', aciklama: 'Sıcaklık/nem gibi ölçüm değerleri genelde şifresiz okunur.',
+    eylemler: ['sonda', 'sinyal', 'pil', 'ad', 'profil', 'takma', 'gizle'],
+  },
+  scale: {
+    baslik: 'Tartı', aciklama: 'Ağırlık servisi (0x181D) eşleşme isteyebilir.',
+    eylemler: ['sonda', 'sinyal', 'pil', 'eslestir', 'profil', 'takma', 'gizle'],
+  },
+  tv: {
+    baslik: 'Televizyon', aciklama: 'Kumanda için IP + token gerekir; BLE tarafta kimlik doğrulanır.',
+    eylemler: ['sinyal', 'tvPanel', 'ad', 'profil', 'takma', 'gizle'],
+  },
+  audio: {
+    baslik: 'Ses cihazı', aciklama: 'Kulaklık/hoparlör: medya kontrolü Windows üzerinden yapılır.',
+    eylemler: ['sinyal', 'pil', 'ad', 'eslestir', 'profil', 'takma', 'gizle'],
+  },
+  phone: {
+    baslik: 'Telefon', aciklama: 'Kişisel cihaz — MAC rastgeleleştirir, bağlantı kabul etmez.',
+    eylemler: ['sinyal', 'profil', 'takma', 'gizle'],
+  },
+  wearable: {
+    baslik: 'Giyilebilir', aciklama: 'Bileklik/saat: adım ve nabız eşleşme ister.',
+    eylemler: ['sonda', 'sinyal', 'pil', 'eslestir', 'profil', 'takma', 'gizle'],
+  },
+  robot: {
+    baslik: 'Süpürge', aciklama: 'Robot süpürge: harita ve kontrol üretici uygulamasında.',
+    eylemler: ['sinyal', 'pil', 'ad', 'profil', 'takma', 'gizle'],
+  },
+  pc: {
+    baslik: 'Bilgisayar', aciklama: 'Dizüstü/masaüstü — bağlantı genelde kapalı.',
+    eylemler: ['sinyal', 'profil', 'takma', 'gizle'],
+  },
+  apple: {
+    baslik: 'Apple cihazı', aciklama: 'MAC rastgeleleştirildiği için ad çözülemez. Takma ad ver.',
+    eylemler: ['sinyal', 'profil', 'takma', 'gizle'],
+  },
+  chip: {
+    baslik: 'Geliştirme kartı', aciklama: 'ESP32/Nordic tabanlı — servisler değişken, sonda dene.',
+    eylemler: ['sonda', 'sinyal', 'ad', 'profil', 'takma', 'gizle'],
+  },
+};
+
+const EYLEM_TANIM = {
+  sonda:     { etiket: 'Şifreleme sondası', ipucu: 'Hangi veriler şifresiz okunuyor', fn: m => sondaBaslat(m) },
+  sinyal:    { etiket: 'Sinyal izle',       ipucu: 'RSSI grafiği (12 sn)',            fn: m => sinyalIzle(m) },
+  pil:       { etiket: 'Pil oku',           ipucu: 'Pil servisi 0x180F',                fn: m => pilOku(m) },
+  ad:        { etiket: 'Adı oku',           ipucu: 'GATT 0x2A00 sorgusu',               fn: m => adOku(m) },
+  eslestir:  { etiket: 'Eşleştir',          ipucu: 'Windows eşleştirme başlatır',       fn: m => eslestir(m) },
+  tvPanel:   { etiket: 'TV paneli',         ipucu: 'Kumanda ve açma/kapama',            fn: () => { D.durum.gorunum = 'tv'; cizAktif(); } },
+  profil:    { etiket: 'Geçmiş profil',     ipucu: '30 günlük görülme özeti',           fn: m => profilGoster(m) },
+  takma:     { etiket: 'Takma ad',          ipucu: 'Bu cihaza isim ver',                fn: c => takmaSor(c) },
+  gizle:     { etiket: 'Gizle',             ipucu: 'Listeden kaldır',                   fn: m => { isBasladi('Gizle'); api.cagir('gizle', m).then(() => taramaBaslat()); } },
+};
+
+/* desteklenmeyen eylemlerin gerekçesi */
+const NEDEN_YOK = {
+  sonda: 'Bu tür bağlantı kabul etmiyor',
+  pil: 'Pil servisi (0x180F) sunmuyor',
+  ad: 'Rastgele MAC — ad sorgulanamaz',
+  eslestir: 'Eşleştirme bu tür için anlamsız',
+  tvPanel: 'Sadece televizyonlar için',
+};
+
+function cihazEylemleri(c) {
+  const tip = (c.tip || '').toLowerCase();
+  const tanim = TIP_EYLEM[tip];
+  const varOlan = tanim ? tanim.eylemler : ['sonda', 'sinyal', 'ad', 'profil', 'takma', 'gizle'];
+  return { tanim, varOlan, hepsi: Object.keys(EYLEM_TANIM) };
+}
+function cihazSec(m) {
+  const ayni = D.durum.secili === m;
+  D.durum.secili = ayni ? null : m;
+  const c = D.durum.cihazlar.find(x => x.mac === m);
+
+  const ic = document.getElementById('ic');
+  const eski = document.getElementById('detay');
+  if (eski) eski.remove();
+  if (!D.durum.secili || !c) { cizTara(); return; }
+
+  const panel = el('div', { class: 'panel', id: 'detay' });
+  panel.append(el('h2', {}, c.ad || 'bilinmeyen'));
+
+  /* tür bilgisi + ne yapılabileceğinin açıklaması */
+  const { tanim, varOlan, hepsi } = cihazEylemleri(c);
+  if (tanim) {
+    panel.append(el('div', {
+      style: 'display:flex;gap:10px;align-items:flex-start;margin:-6px 0 14px;'
+        + 'padding:10px 12px;background:var(--bg-3);border-radius:var(--r-s)'
+    },
+      el('span', { class: 'rozet tur', style: 'flex:none;margin-top:1px' }, tanim.baslik),
+      el('span', { style: 'font-size:12.5px;color:var(--tx-2);line-height:1.5' }, tanim.aciklama)
+    ));
+  }
+
+  const alanlar = [
+    ['MAC', mac(c.mac)],
+    ['Tür', c.tip || '—'],
+    ['Üretici', c.vendor || '—'],
+    ['Sinyal', c.rssi != null ? `${c.rssi} dBm` : '—'],
+    ['Mesafe', c.mesafe || '—'],
+    ['Ortalama', c.rssi_ort != null ? `${c.rssi_ort} dBm` : '—'],
+    ['Pil', c.pil != null ? `${c.pil}%` : '—'],
+    ['Eşleşmiş', c.eslesmis ? 'evet' : 'hayır'],
+    ['Son görülme', c.son_gorulme || '—'],
+  ];
+  if (c.servisler && c.servisler.length)
+    alanlar.push(['Servisler', c.servisler.join(', ')]);
+
+  const izgara = el('div', { class: 'izgara' });
+  alanlar.forEach(([k, v]) => izgara.append(
+    el('div', { class: 'alan' }, el('div', { class: 'k' }, k), el('div', { class: 'v' }, String(v)))
+  ));
+  panel.append(izgara);
+
+  /* --- eylemler: bu türe uygun olanlar aktif, olmayanlar gerekçeli pasif --- */
+  const satir = el('div', { class: 'eylem-satir' });
+  varOlan.forEach(anahtar => {
+    const e = EYLEM_TANIM[anahtar];
+    if (!e) return;
+    satir.append(el('button', {
+      class: 'btn' + (anahtar === 'gizle' ? ' btn-tehlike' : ''),
+      title: e.ipucu,
+      onclick: () => {
+        isBasladi(e.etiket);
+        e.fn(anahtar === 'takma' ? c : c.mac);
+      }
+    }, e.etiket));
+  });
+
+  const yoklar = hepsi.filter(h => !varOlan.includes(h));
+  if (yoklar.length) {
+    panel.append(satir);
+    panel.append(el('div', {
+      style: 'font-size:11.5px;color:var(--tx-3);margin-top:10px;line-height:1.7'
+    },
+      el('span', { style: 'color:var(--tx-3)' }, 'Bu türde yok: '),
+      yoklar.map(h => el('span', {
+        title: NEDEN_YOK[h] || '',
+        style: 'display:inline-block;margin-right:10px;text-decoration:line-through;'
+          + 'opacity:.55;cursor:help'
+      }, EYLEM_TANIM[h] ? EYLEM_TANIM[h].etiket : h))
+    ));
+  } else {
+    panel.append(satir);
+  }
+
+  panel.append(el('div', { id: 'grafikAlani' }));
+  ic.prepend(panel);
+  window.scrollTo(0, 0);
+  document.getElementById('ic').scrollTop = 0;
+}
+
+/* sinyal grafiği — SVG polyline */
+function cizGrafik(ornekler) {
+  let alan = document.getElementById('grafikAlani');
+  // Panel yeniden çizildiğinde alan kaybolur — detay varsa geri ekle
+  if (!alan) {
+    const d = document.getElementById('detay');
+    if (!d) return;
+    alan = el('div', { id: 'grafikAlani' });
+    d.append(alan);
+  }
+  alan.innerHTML = '';
+  if (!ornekler || !ornekler.length) return;
+
+  const W = 640, H = 120, P = 22;
+  const degerler = ornekler.map(o => o.rssi);
+  const enAz = Math.min(...degerler) - 4;
+  const enCok = Math.max(...degerler) + 4;
+  const aralik = Math.max(1, enCok - enAz);
+  const nokta = (o, i) => {
+    const x = P + (i / Math.max(1, ornekler.length - 1)) * (W - 2 * P);
+    const y = H - P - ((o.rssi - enAz) / aralik) * (H - 2 * P);
+    return [x, y];
+  };
+  const pts = ornekler.map(nokta);
+  const yol = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const alanYol = yol + ` L${pts[pts.length - 1][0].toFixed(1)} ${H - P} L${pts[0][0].toFixed(1)} ${H - P} Z`;
+  const renk = sinyalRenk(degerler[degerler.length - 1]);
+
+  alan.append(el('div', { class: 'grafik' },
+    el('div', {
+      html: `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${renk}" stop-opacity=".28"/>
+          <stop offset="100%" stop-color="${renk}" stop-opacity="0"/>
+        </linearGradient></defs>
+        <path d="${alanYol}" fill="url(#g1)"/>
+        <path d="${yol}" fill="none" stroke="${renk}" stroke-width="2" stroke-linejoin="round"/>
+        <text x="${P}" y="${H - 6}" fill="#6b7684" font-size="10" font-family="monospace">${enAz} dBm</text>
+        <text x="${P}" y="12" fill="#6b7684" font-size="10" font-family="monospace">${enCok} dBm</text>
+      </svg>`
+    })
+  ));
+}
+
+/* ==========================================================
+   EYLEMLER
+   ========================================================== */
+async function taramaBaslat() {
+  if (D.durum.taramaVar) {
+    gunlukUyari('Tarama zaten sürüyor — bitmesini bekle.');
+    return;
+  }
+  D.durum.taramaVar = true;
+  isBasladi('Tarama');
+  const btn = document.getElementById('taraBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'taranıyor…'; }
+  ilerleme(true);
+
+  const r = await api.cagir('tara', Number(D.durum.sure || 30));
+  ilerleme(false);
+  D.durum.taramaVar = false;
+
+  if (r.hata) {
+    gunlukHata('Tarama başarısız: ' + r.hata);
+    document.getElementById('ic').prepend(uyari('Tarama başarısız: ' + r.hata, 'hata'));
+    if (btn) { btn.disabled = false; btn.textContent = '⟳  Tara'; }
+    return;
+  }
+  D.durum.cihazlar = r.cihazlar || [];
+  if (!D.durum.cihazlar.length) {
+    gunlukUyari('Hiç cihaz bulunamadı. Adaptör açık mı, cihazlar menzilde mi?');
+  }
+  cizTara();
+}
+
+async function sinyalIzle(m) {
+  const r = await api.cagir('sinyal_izle', m, 12);
+  if (r.hata) { gunlukHata('Sinyal izlenemedi: ' + r.hata); return; }
+
+  // Panel kapalıysa aç (açıksa DOKUNMA — cihazSec toggle eder ve kapatır)
+  if (D.durum.secili !== m) {
+    D.durum.secili = null;   // toggle'ın kapatmaması için sıfırla
+    cihazSec(m);
+  }
+  D.durum.secili = m;
+
+  if (!r.ornekler || !r.ornekler.length) {
+    const alan = document.getElementById('grafikAlani');
+    if (alan) {
+      alan.innerHTML = '';
+      alan.append(el('div', { class: 'uyari' },
+        el('span', {}, '⚠'),
+        el('span', {}, '12 saniyede reklam paketi yakalanamadı. Cihaz uyuyor ya da menzil dışında — '
+          + 'başka bir cihaz seçip tekrar dene.')));
+    }
+    return;
+  }
+  cizGrafik(r.ornekler);
+  const g = document.getElementById('grafikAlani');
+  if (g) g.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+/* toplu pil: görünen cihazların pilini tek seferde oku */
+async function topluPil() {
+  const adaylar = (D.durum.cihazlar || [])
+    .filter(c => !c.gizli && c.pil == null)
+    .slice(0, 15)
+    .map(c => c.mac);
+  if (!adaylar.length) {
+    gunlukUyari('Pili okunacak cihaz yok — hepsi zaten okunmuş ya da liste boş.');
+    return;
+  }
+  isBasladi(`Toplu pil (${adaylar.length} cihaz)`);
+  const r = await api.cagir('toplu_pil', adaylar);
+  if (r.hata) { gunlukHata('Toplu pil: ' + r.hata); return; }
+  const piller = r.piller || {};
+  Object.keys(piller).forEach(m => {
+    const c = D.durum.cihazlar.find(x => x.mac === m);
+    if (c && piller[m] != null) c.pil = piller[m];
+  });
+  cizTara();
+  if (r.bulunan === 0) {
+    gunlukUyari('Hiçbir cihazdan pil okunamadı — hepsi uyuyor veya pil servisi yok.');
+  }
+}
+
+/* cihaz profili: kimlik + 30 günlük geçmiş özeti */
+async function profilGoster(m) {
+  isBasladi('Cihaz profili');
+  const r = await api.cagir('cihaz_profili', m);
+  if (r.hata) { gunlukHata('Profil: ' + r.hata); return; }
+  const p = r.profil || {};
+  const d = document.getElementById('detay');
+  if (!d) return;
+  const eski = document.getElementById('profilKutu');
+  if (eski) eski.remove();
+
+  const kut = el('div', { id: 'profilKutu', style: 'margin-top:14px;padding:12px;'
+      + 'background:var(--bg-3);border-radius:var(--r-s);font-size:12.5px;line-height:1.8' },
+    el('div', { style: 'font-weight:600;margin-bottom:6px' }, '30 günlük geçmiş'),
+    el('div', {}, 'Görülme: ', el('b', {}, String(p.gecmis_sayi ?? 0))),
+    p.ilk_gorulme ? el('div', {}, 'İlk: ', p.ilk_gorulme.replace('T', ' ')) : null,
+    p.son_gorulme ? el('div', {}, 'Son: ', p.son_gorulme.replace('T', ' ')) : null,
+    p.rssi_ort != null ? el('div', {}, 'Ortalama sinyal: ', el('b', {}, p.rssi_ort + ' dBm')) : null,
+    el('div', {}, 'Üretici kaynağı: ',
+      p.rastgele_mac ? 'rastgele MAC (üretici bilinemez)'
+        : (p.oui_kaynak === 'elle' ? 'küratörlü liste' : (p.oui_kaynak || 'bilinmiyor')))
+  );
+  d.insertBefore(kut, document.getElementById('grafikAlani'));
+}
+
+async function pilOku(m) {
+  const r = await api.cagir('pil', m);
+  if (r.hata) { gunlukHata('Pil okuma: ' + r.hata); return; }
+  if (r.pil == null) {
+    gunlukUyari('Pil okunamadı — cihaz uyuyor ya da pil servisi (0x180F) sunmuyor.');
+    return;
+  }
+  const c = D.durum.cihazlar.find(x => x.mac === m);
+  if (c) c.pil = r.pil;
+  cizTara();
+  D.durum.secili = null;
+  cihazSec(m);
+}
+
+async function adOku(m) {
+  const r = await api.cagir('ad_oku', m);
+  if (r.hata) { gunlukHata('Ad okuma: ' + r.hata); return; }
+  if (!r.ad) {
+    gunlukUyari('Cihaz ad bildirmiyor (reklam paketinde ad yok, GATT 0x2A00 boş).');
+    return;
+  }
+  gunlukOk('Bildirilen ad: ' + r.ad);
+}
+
+async function eslestir(m) {
+  const r = await api.cagir('eslestir', m);
+  if (r.hata) { gunlukHata('Eşleştirme: ' + r.hata); return; }
+  if (!r.basarili) {
+    gunlukUyari('Eşleştirme tamamlanmadı — Windows penceresi reddedilmiş veya zaman aşımı.');
+  }
+}
+
+/* günlüğe JS tarafından kısa not */
+function gunlukNot(mesaj, tur) {
+  const g = document.getElementById('gunlukGovde');
+  if (!g) return;
+  // Kullanıcı kapattıysa paneli açma — sadece sekmede sayaç artır.
+  if (!G.kullaniciKapatti) gunlukAc();
+  else gunlukRozetArtir(1);
+  gunlukSatir({ t: Date.now() / 1000, mesaj, tur });
+}
+const gunlukOk = m => gunlukNot(m, 'ok');
+const gunlukUyari = m => gunlukNot(m, 'uyari');
+const gunlukHata = m => gunlukNot(m, 'hata');
+
+async function sondaBaslat(m) {
+  const r = await api.cagir('sonda', m);
+  if (r.hata) { gunlukHata('Sonda başarısız: ' + r.hata); return; }
+  if (!r.karakteristikler || !r.karakteristikler.length) {
+    gunlukUyari('Sonda hiç karakteristik bulamadı — cihaz bağlantı kabul etmiyor olabilir.');
+    return;
+  }
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  ic.append(butonGeri());
+  const p = el('div', { class: 'panel' });
+  p.append(el('h2', {}, 'Şifreleme sondası'));
+  const o = r.ozet || {};
+  p.append(el('div', { class: 'izgara' },
+    ...Object.entries(o).map(([k, v]) =>
+      el('div', { class: 'alan' }, el('div', { class: 'k' }, k), el('div', { class: 'v' }, String(v))))
+  ));
+  ic.append(p);
+
+  const t = el('table', { class: 'tablo' },
+    el('thead', {}, el('tr', {},
+      el('th', {}, 'Karakteristik'), el('th', {}, 'Servis'), el('th', {}, 'Koruma'), el('th', {}, 'Not'))));
+  const tb = el('tbody');
+  (r.karakteristikler || []).forEach(k => {
+    const koruma = k.koruma || k.koruma_seviyesi || '—';
+    tb.append(el('tr', {},
+      el('td', { class: 'mono' }, k.uuid || k.karakteristik || '—'),
+      el('td', {}, k.servis || '—'),
+      el('td', {}, koruma),
+      el('td', { class: 'mono' }, k.not || k.mesaj || '')
+    ));
+  });
+  t.append(tb);
+  const p2 = el('div', { class: 'panel' }, el('h2', {}, 'Karakteristikler'), t);
+  ic.append(p2);
+}
+
+function butonGeri() {
+  return el('div', { class: 'eylem-satir', style: 'margin-bottom:16px' },
+    el('button', { class: 'btn', onclick: () => cizAktif() }, '← Geri'));
+}
+
+async function takmaSor(c) {
+  const ad = prompt(`${mac(c.mac)} için takma ad\n(boş bırakırsan silinir)`, c.ad || '');
+  if (ad === null) return;
+  await api.cagir('takma_ad', c.mac, ad);
+  taramaBaslat();
+}
+
+function gosterSonuc(r) {
+  if (!r) return;
+  if (r.hata) { gunlukHata('Dışa aktarma başarısız: ' + r.hata); return; }
+  gunlukOk(`Kaydedildi: ${r.yol} (${r.kayit} kayıt)`);
+}
+
+/* ==========================================================
+   GÖRÜNÜM: KİM EVDE
+   ========================================================== */
+async function cizVarlik() {
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  ilerleme(true);
+  const r = await api.cagir('kim_evde', 60);
+  ilerleme(false);
+  if (r.hata) { ic.append(uyari(r.hata, 'hata')); return; }
+
+  const d = r.cihazlar || [];
+  ic.append(el('div', { class: 'serit' },
+    el('div', { class: 'stat vurgu' }, el('div', { class: 'n' }, String(d.length)),
+      el('div', { class: 'l' }, 'son 60 dk içinde'))));
+
+  if (!d.length) {
+    ic.append(el('div', { class: 'bos' }, el('div', { class: 'ikon' }, '🏠'),
+      el('p', {}, 'Değişim yok. “Kim evde” ancak bir cihaz gelince veya gidince satır üretir.')));
+    return;
+  }
+  const t = el('table', { class: 'tablo' },
+    el('thead', {}, el('tr', {},
+      el('th', {}, 'Cihaz'), el('th', {}, 'MAC'), el('th', {}, 'dBm'), el('th', {}, 'Son görülme'))));
+  const tb = el('tbody');
+  d.forEach(x => tb.append(el('tr', {},
+    el('td', {}, x.ad || 'bilinmeyen'),
+    el('td', { class: 'mono' }, mac(x.mac)),
+    el('td', { class: 'mono' }, String(x.rssi ?? '—')),
+    el('td', { class: 'mono' }, x.son_gorulme || x.son || '—'))));
+  t.append(tb);
+  ic.append(el('div', { class: 'panel' }, el('h2', {}, 'Son görülenler'), t));
+}
+
+/* ==========================================================
+   GÖRÜNÜM: TV
+   ========================================================== */
+async function cizTv() {
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  ilerleme(true);
+  const r = await api.cagir('tv_durum');
+  ilerleme(false);
+
+  const p = el('div', { class: 'panel' }, el('h2', {}, 'Samsung TV'));
+  if (r.hata) p.append(uyari(r.hata, 'hata'));
+  else {
+    p.append(el('div', { class: 'izgara' },
+      ...Object.entries(r).map(([k, v]) =>
+        el('div', { class: 'alan' }, el('div', { class: 'k' }, k), el('div', { class: 'v' }, String(v))))));
+  }
+
+  p.append(el('div', { class: 'eylem-satir' },
+    el('button', { class: 'btn btn-birincil', onclick: () => api.cagir('tv_ac').then(cizTv) }, '⏻  Aç'),
+    el('button', { class: 'btn', onclick: () => api.cagir('tv_kapat').then(cizTv) }, 'Kapat')));
+
+  const tus = (ad, etiket, sinif = '') => el('button', {
+    class: sinif,
+    onclick: () => api.cagir('tv_tus', ad, 1)
+  }, etiket);
+
+  p.append(el('div', { class: 'kumanda' },
+    tus('KEY_VOLUP', '+'), tus('KEY_MUTE', '🔇'), tus('KEY_VOLDOWN', '−'),
+    el('button', { class: 'bosluk' }), tus('KEY_ENTER', '⏎'), el('button', { class: 'bosluk' }),
+    tus('KEY_CHUP', '▲'), el('button', { class: 'bosluk' }), tus('KEY_CHDOWN', '▼'),
+    tus('KEY_LEFT', '◀'), tus('KEY_HOME', '⌂'), tus('KEY_RIGHT', '▶')
+  ));
+  ic.append(p);
+}
+
+/* ==========================================================
+   GÖRÜNÜM: KIRILABİLİRLİK
+   ========================================================== */
+async function cizKirilabilirlik() {
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  ilerleme(true);
+  const r = await api.cagir('kirilabilirlik');
+  ilerleme(false);
+  if (r.hata) { ic.append(uyari(r.hata, 'hata')); return; }
+
+  ic.append(el('div', { class: 'panel' },
+    el('h2', {}, 'Entropi raporu'),
+    el('pre', { style: 'font:12px/1.7 var(--mono);color:var(--tx-2);white-space:pre-wrap' },
+      r.entropi || '')));
+  ic.append(el('div', { class: 'panel' },
+    el('h2', {}, 'Gerçekten işe yarayan yollar'),
+    el('pre', { style: 'font:12px/1.7 var(--mono);color:var(--tx-2);white-space:pre-wrap' },
+      r.yollar || '')));
+  const a = r.anahtarlar || {};
+  const p = el('div', { class: 'panel' }, el('h2', {}, 'Kayıtlı LE anahtarları'));
+  if (!Object.keys(a).length)
+    p.append(el('div', { class: 'bos' }, el('p', {}, 'Yok — hiçbir cihaz LE eşleşmesi yapmamış.')));
+  else p.append(el('div', { class: 'izgara' },
+    ...Object.entries(a).map(([k, v]) =>
+      el('div', { class: 'alan' }, el('div', { class: 'k' }, k), el('div', { class: 'v' }, String(v))))));
+  ic.append(p);
+}
+
+/* ==========================================================
+   GÖRÜNÜM: KAYITLI
+   ========================================================== */
+async function cizKayitli() {
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  ilerleme(true);
+  const r = await api.cagir('kayitli_cihazlar');
+  ilerleme(false);
+  if (r.hata) { ic.append(uyari(r.hata, 'hata')); return; }
+
+  const k = r.kayitlar || [];
+  ic.append(el('div', { class: 'serit' },
+    el('div', { class: 'stat vurgu' }, el('div', { class: 'n' }, String(k.length)),
+      el('div', { class: 'l' }, 'kayıt defterinde')),
+    el('div', { class: 'stat' }, el('div', { class: 'n' }, String(r.anahtar_sayisi || 0)),
+      el('div', { class: 'l' }, 'LE anahtarı'))));
+
+  const t = el('table', { class: 'tablo' },
+    el('thead', {}, el('tr', {},
+      el('th', {}, 'Ad'), el('th', {}, 'MAC'), el('th', {}, 'COD'), el('th', {}, 'Anahtar'))));
+  const tb = el('tbody');
+  k.forEach(x => tb.append(el('tr', {},
+    el('td', {}, x.ad || '—'),
+    el('td', { class: 'mono' }, mac(x.mac)),
+    el('td', { class: 'mono' }, String(x.cod ?? '—')),
+    el('td', {}, x.anahtar ? '🔑 evet' : '—'))));
+  t.append(tb);
+  ic.append(el('div', { class: 'panel' }, el('h2', {}, 'Windows BTHPORT'), t));
+}
+
+/* ==========================================================
+   GÖRÜNÜM: AYARLAR
+   ========================================================== */
+async function cizAyarlar() {
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  ilerleme(true);
+  const r = await api.cagir('ayarlar');
+  ilerleme(false);
+  if (r.hata) { ic.append(uyari(r.hata, 'hata')); return; }
+  const a = r.ayarlar || {};
+  D.ayarlar = a;
+
+  const p = el('div', { class: 'panel' }, el('h2', {}, 'Ayarlar'));
+  const izgara = el('div', { class: 'izgara' });
+  Object.entries(a).forEach(([k, v]) => {
+    if (typeof v === 'object') {
+      izgara.append(el('div', { class: 'alan' },
+        el('div', { class: 'k' }, k),
+        el('div', { class: 'v', style: 'font-size:11px' }, JSON.stringify(v))));
+    } else {
+      izgara.append(el('div', { class: 'alan' },
+        el('div', { class: 'k' }, k),
+        el('input', {
+          class: 'v',
+          value: String(v),
+          style: 'background:none;border:none;outline:none;width:100%;font-family:var(--mono)',
+          onchange: e => {
+            let yeni = e.target.value;
+            if (v === true || v === false) yeni = (yeni === 'true');
+            else if (!isNaN(Number(yeni)) && yeni !== '') yeni = Number(yeni);
+            api.cagir('ayar_yaz', k, yeni);
+          }
+        })));
+    }
+  });
+  p.append(izgara);
+  ic.append(p);
+}
+
+/* ==========================================================
+   GÖRÜNÜM: TEŞHİS
+   "Bir şeyler çalışmıyorsa söylemeli" — her şeyi kendisi dener.
+   ========================================================== */
+async function cizTeshis() {
+  const ic = document.getElementById('ic');
+  ic.innerHTML = '';
+  isBasladi('Teşhis');
+  ilerleme(true);
+  const r = await api.cagir('teshis');
+  ilerleme(false);
+
+  if (r.hata) {
+    gunlukHata('Teşhis çalıştırılamadı: ' + r.hata);
+    ic.append(uyari('Teşhis çalıştırılamadı: ' + r.hata, 'hata'));
+    return;
+  }
+
+  const b = r.bulgular || [];
+  const hata = r.hata || 0;
+  const uyari_s = r.uyari || 0;
+
+  /* özet şerit */
+  ic.append(el('div', { class: 'serit' },
+    el('div', { class: 'stat' + (hata ? '' : ' vurgu') },
+      el('div', { class: 'n', style: hata ? 'color:var(--bad)' : '' },
+        hata ? String(hata) : '✓'),
+      el('div', { class: 'l' }, hata ? 'sorun' : 'sorun yok')),
+    el('div', { class: 'stat' },
+      el('div', { class: 'n', style: uyari_s ? 'color:var(--warn)' : '' },
+        String(uyari_s)), el('div', { class: 'l' }, 'uyarı')),
+    el('div', { class: 'stat' },
+      el('div', { class: 'n' }, String(b.length)), el('div', { class: 'l' }, 'kontrol')),
+    el('div', { class: 'stat' },
+      el('div', { class: 'n' }, r.saglikli ? 'İyi' : 'Dikkat'),
+      el('div', { class: 'l' }, 'genel durum'))
+  ));
+
+  const panel = el('div', { class: 'panel' }, el('h2', {}, 'Sistem kontrolleri'));
+  const liste = el('div', { style: 'display:flex;flex-direction:column;gap:1px' });
+
+  const renk = { ok: 'var(--ok)', uyari: 'var(--warn)', hata: 'var(--bad)', bilgi: 'var(--tx-3)' };
+  const simge = { ok: '✓', uyari: '!', hata: '✕', bilgi: 'i' };
+
+  b.forEach(x => {
+    const satir = el('div', {
+      style: 'display:grid;grid-template-columns:24px 180px 1fr;gap:12px;align-items:start;'
+        + 'padding:11px 12px;border-radius:var(--r-s);'
+        + (x.durum === 'hata' ? 'background:rgba(255,92,92,.07);' : '')
+    },
+      el('span', {
+        style: `color:${renk[x.durum] || 'var(--tx-3)'};font-weight:700;font-size:13px;`
+          + 'display:grid;place-items:center;width:20px;height:20px;border-radius:50%;'
+          + `border:1px solid ${renk[x.durum] || 'var(--tx-3)'};font-size:11px`
+      }, simge[x.durum] || '?'),
+      el('span', { style: 'font-size:13px;font-weight:500' }, x.ad),
+      el('div', {},
+        el('div', { style: 'font-size:12.5px;color:var(--tx-2);line-height:1.5' }, x.mesaj),
+        x.cozum ? el('div', { style: 'font-size:12px;color:var(--tx-3);margin-top:4px;line-height:1.5' },
+          '→ ' + x.cozum) : null
+      )
+    );
+    liste.append(satir);
+  });
+
+  panel.append(liste);
+  ic.append(panel);
+
+  ic.append(el('div', { class: 'eylem-satir' },
+    el('button', {
+      class: 'btn btn-birincil',
+      onclick: () => { document.getElementById('ic').innerHTML = ''; cizTeshis(); }
+    }, '⟳  Yeniden denetle'),
+    el('button', {
+      class: 'btn',
+      onclick: async () => {
+        await api.cagir('temizle');
+        gunlukOk('Günlük temizlendi');
+      }
+    }, 'Günlüğü temizle')
+  ));
+
+  gunlukOk(`Teşhis bitti: ${hata} sorun, ${uyari_s} uyarı`);
+}
+
+/* ==========================================================
+   YÖNLENDİRME
+   ========================================================== */
+const BASLIKLAR = {
+  tara: 'Tara', varlik: 'Kim evde', tv: 'TV',
+  kirilabilirlik: 'Şifreleme', kayitli: 'Kayıtlı cihazlar',
+  ayarlar: 'Ayarlar', teshis: 'Teşhis'
+};
+
+function cizAktif() {
+  const g = D.durum.gorunum;
+  document.getElementById('baslik').textContent = BASLIKLAR[g] || g;
+  document.querySelectorAll('#nav button').forEach(b =>
+    b.setAttribute('aria-current', b.dataset.gorunum === g ? 'true' : 'false'));
+
+  if (g === 'tara') cizTara();
+  else if (g === 'varlik') cizVarlik();
+  else if (g === 'tv') cizTv();
+  else if (g === 'kirilabilirlik') cizKirilabilirlik();
+  else if (g === 'kayitli') cizKayitli();
+  else if (g === 'ayarlar') cizAyarlar();
+  else if (g === 'teshis') cizTeshis();
+}
+
+document.getElementById('nav').addEventListener('click', e => {
+  const b = e.target.closest('button[data-gorunum]');
+  if (!b) return;
+  D.durum.gorunum = b.dataset.gorunum;
+  D.durum.secili = null;
+  cizAktif();
+});
+
+document.getElementById('arama').addEventListener('input', e => {
+  D.durum.arama = e.target.value;
+  if (D.durum.gorunum === 'tara') cizTara();
+});
+
+/* saat */
+setInterval(() => {
+  const d = new Date();
+  document.getElementById('saat').textContent =
+    d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}, 1000);
+
+/* adaptör durumu */
+async function adaptorYenile() {
+  const r = await api.cagir('adaptor', false);
+  const dur = document.getElementById('adaptorDurum');
+  const ad = document.getElementById('adaptorAd');
+  if (r.hata) { dur.textContent = 'hata'; dur.style.color = 'var(--bad)'; ad.textContent = r.hata; return; }
+  dur.textContent = r.durum || '—';
+  dur.style.color = (r.durum || '').toLowerCase().includes('on') ? 'var(--ok)' : 'var(--bad)';
+  ad.textContent = r.ad || '';
+  ad.title = r.ad || '';
+}
+
+/* ==========================================================
+   BAŞLATMA
+   ========================================================== */
+function baslat() {
+  cizTara();
+  adaptorYenile();
+  ilerlemeBaslat();
+  // OTOMATİK TARAMA YOK — kullanıcı "Tara" demeden hiçbir tarama başlamaz.
+  // Açılışta adaptör sorgusu (1 çağrı) yapılır, radyo taranmaz.
+}
+
+window.__btHazir = baslat;
+
+if (window.pywebview && window.pywebview.api) {
+  baslat();
+} else {
+  window.addEventListener('pywebviewready', baslat);
+}
+</script>
+</body>
+</html>

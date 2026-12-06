@@ -1,0 +1,48 @@
+# Bağımlılıklar
+node_modules/
+.v/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Derleme
+dist/
+build/
+*.exe
+*.spec.bak
+
+# Çalışma zamanı verisi
+*.log
+*.pid
+config.json
+telegram.json
+ayarlar.json
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+
+# Kişisel / yerel — asla commit'lenmez
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.json
+credentials.json
+*.csv
+ayar*.json
+fotolar/
+cikti/
+raporlar/
+wifi-*.txt
+wlan-*.txt
+
+# Geçici
+tmp/
+.DS_Store
+Thumbs.db
