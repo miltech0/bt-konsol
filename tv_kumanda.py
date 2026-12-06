@@ -14,7 +14,10 @@ import struct
 import sys
 import time
 
-IP = "192.168.1.20"
+IP = os.environ.get("TV_IP") or (sys.argv[1] if len(sys.argv) > 1 else "")
+if not IP:
+    print("kullanim: python tv_kumanda.py <tv-ip>   (veya TV_IP ortam degiskeni)")
+    sys.exit(2)
 PORT = 8002
 APP_NAME = "Hermes"
 

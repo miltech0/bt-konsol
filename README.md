@@ -146,7 +146,7 @@ btcli.cmd tv [ac|kapat|tus KEY_VOLUP] TV
 | `sadece_bilinen` | false | yalnızca eşleşmiş/takma adlı |
 | `gizli` | [] | hiç gösterilmeyecek MAC'ler |
 | `takma_adlar` | {} | MAC → ad |
-| `tv_ip` / `tv_port` | 192.168.1.20 / 8001 | TV |
+| `tv_ip` / `tv_port` | <TV-IP> / 8001 | TV |
 | `tv_wifi_mac` | 11:22:33:44:55:0B | WOL hedefi (BLE MAC + 1) |
 | `varlik_esigi_sn` | 300 | "artık yok" eşiği |
 | `sinyal_izleme_suresi` | 30 | canlı izleme süresi (sn) |
@@ -173,9 +173,9 @@ doğrular; güç sinyali Wake-on-LAN ile gider:
 
 - WiFi MAC = BLE MAC + 1 → `11:22:33:44:55:0B`
 - UDP 9 ve 7, broadcast
-- açılış ~5 saniye, sonra `192.168.1.20:8001` bağlantısıyla doğrulanır
+- açılış ~5 saniye, sonra `<TV-IP>:8001` bağlantısıyla doğrulanır
 
-Kumanda kanalı `wss://192.168.1.20:8002/api/v2/channels/samsung.remote.control`.
+Kumanda kanalı `wss://<TV-IP>:8002/api/v2/channels/samsung.remote.control`.
 İlk bağlantıda TV ekranında **"İzin ver"** penceresi çıkar; onaylanınca token
 döner ve `%LOCALAPPDATA%\hermes\ble\tv-token.txt`'ye yazılır.
 
